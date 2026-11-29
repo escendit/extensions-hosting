@@ -4,6 +4,8 @@
 namespace Microsoft.Extensions.Hosting;
 
 using Configuration;
+using Orleans.Configuration;
+using Orleans.Providers;
 
 /// <summary>
 /// Provides extension methods for configuring storage services in a host application builder.
@@ -27,6 +29,13 @@ public static class StorageExtensions
         /// <returns>
         /// The modified <see cref="HostApplicationBuilder"/> instance.
         /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if any of the arguments is null.
+        /// </exception>
+        /// <remarks>
+        /// The connection settings are validated when the host starts. An <see cref="Options.OptionsValidationException"/>
+        /// is thrown if the connection string is missing, empty or malformed.
+        /// </remarks>
         public HostApplicationBuilder AddAdoNetStorageAsDefault(
             string connectionStringName = StorageConnectionAdoNetStringName,
             string connectionStringInvariant = StorageInvariantName)
@@ -34,15 +43,14 @@ public static class StorageExtensions
             ArgumentNullException.ThrowIfNull(builder);
             ArgumentNullException.ThrowIfNull(connectionStringName);
             ArgumentNullException.ThrowIfNull(connectionStringInvariant);
+            var optionsName = GetStorageOptionsName(ProviderConstants.DEFAULT_STORAGE_PROVIDER_NAME);
+            builder.AddAdoNetConnectionOptions(optionsName, connectionStringName, connectionStringInvariant);
             return builder
                 .UseOrleans(
                     siloBuilder => siloBuilder
                         .AddAdoNetGrainStorageAsDefault(
-                            configureOptions =>
-                            {
-                                configureOptions.ConnectionString = builder.GetConnectionStringValue(connectionStringName);
-                                configureOptions.Invariant = connectionStringInvariant;
-                            }));
+                            optionsBuilder => optionsBuilder
+                                .ConfigureFromAdoNetConnection(optionsName, ConfigureStorage)));
         }
 
         /// <summary>
@@ -60,6 +68,13 @@ public static class StorageExtensions
         /// <returns>
         /// The modified <see cref="HostApplicationBuilder"/> instance.
         /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if any of the arguments is null.
+        /// </exception>
+        /// <remarks>
+        /// The connection settings are validated when the host starts. An <see cref="Options.OptionsValidationException"/>
+        /// is thrown if the connection string is missing, empty or malformed.
+        /// </remarks>
         public HostApplicationBuilder AddAdoNetStorage(
             string name,
             string connectionStringName = StorageConnectionAdoNetStringName,
@@ -70,16 +85,15 @@ public static class StorageExtensions
             ArgumentNullException.ThrowIfNull(connectionStringName);
             ArgumentNullException.ThrowIfNull(connectionStringInvariant);
 
+            var optionsName = GetStorageOptionsName(name);
+            builder.AddAdoNetConnectionOptions(optionsName, connectionStringName, connectionStringInvariant);
             builder
                 .UseOrleans(
                     siloBuilder => siloBuilder
                         .AddAdoNetGrainStorage(
                             name,
-                            configureOptions =>
-                            {
-                                configureOptions.ConnectionString = builder.GetConnectionStringValue(connectionStringName);
-                                configureOptions.Invariant = connectionStringInvariant;
-                            }));
+                            optionsBuilder => optionsBuilder
+                                .ConfigureFromAdoNetConnection(optionsName, ConfigureStorage)));
 
             return builder;
         }
@@ -87,4 +101,12 @@ public static class StorageExtensions
 
     private const string StorageInvariantName = "Npgsql";
     private const string StorageConnectionAdoNetStringName = "Storage:AdoNet";
+
+    private static string GetStorageOptionsName(string name) => $"Orleans:Storage:{name}";
+
+    private static void ConfigureStorage(AdoNetGrainStorageOptions options, AdoNetConnectionOptions connection)
+    {
+        options.ConnectionString = connection.ConnectionString;
+        options.Invariant = connection.Invariant;
+    }
 }

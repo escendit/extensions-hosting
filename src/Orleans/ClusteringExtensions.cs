@@ -33,9 +33,10 @@ public static class ClusteringExtensions
         /// <exception cref="ArgumentNullException">
         /// Thrown if the <paramref name="connectionStringName"/> or <paramref name="connectionStringInvariant"/> is null.
         /// </exception>
-        /// <exception cref="InvalidOperationException">
-        /// Thrown if the connection string with the specified <paramref name="connectionStringName"/> cannot be found in the configuration.
-        /// </exception>
+        /// <remarks>
+        /// The connection settings are validated when the host starts. An <see cref="Options.OptionsValidationException"/>
+        /// is thrown if the connection string is missing, empty or malformed.
+        /// </remarks>
         public HostApplicationBuilder AddAdoNetServerClustering(
             string connectionStringName = ClusterConnectionAdoNetStringName,
             string connectionStringInvariant = ClusterInvariantName)
@@ -43,15 +44,19 @@ public static class ClusteringExtensions
             ArgumentNullException.ThrowIfNull(builder);
             ArgumentNullException.ThrowIfNull(connectionStringName);
             ArgumentNullException.ThrowIfNull(connectionStringInvariant);
+            builder.AddAdoNetConnectionOptions(ServerClusteringOptionsName, connectionStringName, connectionStringInvariant);
             builder
                 .UseOrleans(
                     siloBuilder => siloBuilder
                         .UseAdoNetClustering(
-                            configureOptions =>
-                            {
-                                configureOptions.ConnectionString = builder.GetConnectionStringValue(connectionStringName);
-                                configureOptions.Invariant = connectionStringInvariant;
-                            }));
+                            optionsBuilder => optionsBuilder
+                                .ConfigureFromAdoNetConnection(
+                                    ServerClusteringOptionsName,
+                                    (options, connection) =>
+                                    {
+                                        options.ConnectionString = connection.ConnectionString;
+                                        options.Invariant = connection.Invariant;
+                                    })));
             return builder;
         }
 
@@ -70,6 +75,10 @@ public static class ClusteringExtensions
         /// <exception cref="ArgumentNullException">
         /// Thrown if the <paramref name="connectionStringName"/> or <paramref name="connectionStringInvariant"/> is null.
         /// </exception>
+        /// <remarks>
+        /// The connection settings are validated when the host starts. An <see cref="Options.OptionsValidationException"/>
+        /// is thrown if the connection string is missing, empty or malformed.
+        /// </remarks>
         public HostApplicationBuilder AddAdoNetClientClustering(
             string connectionStringName = ClusterConnectionAdoNetStringName,
             string connectionStringInvariant = ClusterInvariantName)
@@ -78,13 +87,18 @@ public static class ClusteringExtensions
             ArgumentNullException.ThrowIfNull(connectionStringName);
             ArgumentNullException.ThrowIfNull(connectionStringInvariant);
 
+            builder.AddAdoNetConnectionOptions(ClientClusteringOptionsName, connectionStringName, connectionStringInvariant);
             builder
                 .UseOrleansClient(clientBuilder => clientBuilder
-                    .UseAdoNetClustering(configureOptions =>
-                    {
-                        configureOptions.ConnectionString = builder.GetConnectionStringValue(connectionStringName);
-                        configureOptions.Invariant = connectionStringInvariant;
-                    }));
+                    .UseAdoNetClustering(
+                        optionsBuilder => optionsBuilder
+                            .ConfigureFromAdoNetConnection(
+                                ClientClusteringOptionsName,
+                                (options, connection) =>
+                                {
+                                    options.ConnectionString = connection.ConnectionString;
+                                    options.Invariant = connection.Invariant;
+                                })));
             return builder;
         }
 
@@ -144,4 +158,6 @@ public static class ClusteringExtensions
     private const string ClusterInvariantName = "Npgsql";
     private const string ClusterConnectionAdoNetStringName = "Clustering:AdoNet";
     private const string ClusterConnectionRedisStringName = "Clustering:Redis";
+    private const string ServerClusteringOptionsName = "Orleans:Clustering:Server";
+    private const string ClientClusteringOptionsName = "Orleans:Clustering:Client";
 }
