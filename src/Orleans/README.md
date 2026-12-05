@@ -31,3 +31,11 @@ app.Run();
 
 - `Hosting`: Set to `Kubernetes` for Kubernetes hosting.
 - `ClusterOptions`: Binds to `ClusterOptions` for Orleans.
+
+### ADO.NET connection validation
+
+The ADO.NET extensions (`AddAdoNetServerClustering`, `AddAdoNetClientClustering`, `AddAdoNetReminders`,
+`AddAdoNetStorage`, `AddAdoNetStorageAsDefault`) read their connection strings from the `ConnectionStrings`
+section and validate them using `Microsoft.Extensions.Options` (data annotations plus a connection string
+format check) with `ValidateOnStart()`. A missing, empty or malformed connection string, or an empty provider
+invariant, causes an `OptionsValidationException` when the host starts, instead of a failure at first use.

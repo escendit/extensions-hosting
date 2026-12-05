@@ -26,6 +26,13 @@ public static class ReminderExtensions
         /// <returns>
         /// The modified <see cref="HostApplicationBuilder"/> instance.
         /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown if the <paramref name="connectionStringName"/> or <paramref name="connectionStringInvariant"/> is null.
+        /// </exception>
+        /// <remarks>
+        /// The connection settings are validated when the host starts. An <see cref="Options.OptionsValidationException"/>
+        /// is thrown if the connection string is missing, empty or malformed.
+        /// </remarks>
         public HostApplicationBuilder AddAdoNetReminders(
             string connectionStringName = ReminderConnectionAdoNetStringName,
             string connectionStringInvariant = ReminderInvariantName)
@@ -33,15 +40,19 @@ public static class ReminderExtensions
             ArgumentNullException.ThrowIfNull(builder);
             ArgumentNullException.ThrowIfNull(connectionStringName);
             ArgumentNullException.ThrowIfNull(connectionStringInvariant);
+            builder.AddAdoNetConnectionOptions(RemindersOptionsName, connectionStringName, connectionStringInvariant);
             builder
                 .UseOrleans(
                     siloBuilder => siloBuilder
                         .UseAdoNetReminderService(
-                            configureOptions =>
-                            {
-                                configureOptions.ConnectionString = builder.GetConnectionStringValue(connectionStringName);
-                                configureOptions.Invariant = connectionStringInvariant;
-                            }));
+                            optionsBuilder => optionsBuilder
+                                .ConfigureFromAdoNetConnection(
+                                    RemindersOptionsName,
+                                    (options, connection) =>
+                                    {
+                                        options.ConnectionString = connection.ConnectionString;
+                                        options.Invariant = connection.Invariant;
+                                    })));
             return builder;
         }
 
@@ -80,4 +91,5 @@ public static class ReminderExtensions
     private const string ReminderInvariantName = "Npgsql";
     private const string ReminderConnectionAdoNetStringName = "Reminders:AdoNet";
     private const string ReminderConnectionRedisStringName = "Reminders:Redis";
+    private const string RemindersOptionsName = "Orleans:Reminders";
 }
