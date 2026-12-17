@@ -15,8 +15,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref_type != 'tag' }}
+  # All non-PR runs (push to main, manual dispatch from any ref) write the same
+  # drafts, so they share one group and queue instead of racing each other.
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'release-drafter-drafts' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -26,6 +28,7 @@ jobs:
     name: "Auto Label"
     if: github.event_name == 'pull_request'
     permissions:
+      contents: read
       pull-requests: write
     runs-on: ubuntu-latest
     steps:
